@@ -1,0 +1,11 @@
+.git
+.gitignore
+.env
+.env.local
+node_modules
+.next
+uploads_storage
+README.md
+*.md
+docker
+.DS_Store

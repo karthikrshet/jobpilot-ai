@@ -1,0 +1,107 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: jobpilot_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jobpilot
+      POSTGRES_PASSWORD: jobpilot
+      POSTGRES_DB: jobpilot
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobpilot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [jobpilot_net]
+
+  redis:
+    image: redis:7-alpine
+    container_name: jobpilot_redis
+    restart: unless-stopped
+    command: redis-server --save 60 1 --loglevel warning
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [jobpilot_net]
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    container_name: jobpilot_migrate
+    command: sh -c "npx prisma migrate deploy && npx tsx prisma/seed.ts"
+    env_file: .env
+    environment:
+      DATABASE_URL: "postgresql://jobpilot:jobpilot@postgres:5432/jobpilot?schema=public"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [jobpilot_net]
+    profiles: ["setup"]
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+    container_name: jobpilot_app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: "postgresql://jobpilot:jobpilot@postgres:5432/jobpilot?schema=public"
+      REDIS_URL: "redis://redis:6379"
+      NODE_ENV: "production"
+    ports:
+      - "3000:3000"
+    volumes:
+      - uploads_data:/app/uploads_storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [jobpilot_net]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    container_name: jobpilot_worker
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: "postgresql://jobpilot:jobpilot@postgres:5432/jobpilot?schema=public"
+      REDIS_URL: "redis://redis:6379"
+      NODE_ENV: "production"
+    volumes:
+      - uploads_data:/app/uploads_storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [jobpilot_net]
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads_data:
+
+networks:
+  jobpilot_net:
+    driver: bridge

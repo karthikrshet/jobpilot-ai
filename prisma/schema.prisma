@@ -1,0 +1,301 @@
+// JobPilot AI — Prisma Schema (Phase 1)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ApplicationStatus {
+  NEW
+  SAVED
+  READY_TO_APPLY
+  APPLIED
+  OA_RECEIVED
+  INTERVIEW
+  OFFER
+  REJECTED
+  ARCHIVED
+}
+
+enum JobSource {
+  REMOTEOK
+  WEWORKREMOTELY
+  YCOMBINATOR
+  GREENHOUSE
+  LEVER
+  ASHBY
+  WELLFOUND
+  MANUAL
+}
+
+enum RemotePolicy {
+  REMOTE
+  HYBRID
+  ONSITE
+  UNKNOWN
+}
+
+model User {
+  id            String        @id @default(cuid())
+  email         String        @unique
+  passwordHash  String
+  name          String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  resumes       Resume[]
+  applications  Application[]
+  preferences   UserPreference?
+  activityLogs  ActivityLog[]
+}
+
+model UserPreference {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetRoles     String[] // e.g. ["Software Engineer", "SDE 1"]
+  skills          String[] // canonical skill list
+  locations       String[] // e.g. ["Remote Worldwide", "India", "Bengaluru"]
+  minSalary       Int?
+  telegramChatId  String?
+  gmailConnected  Boolean  @default(false)
+  calendarConnected Boolean @default(false)
+  updatedAt       DateTime @updatedAt
+}
+
+model Resume {
+  id            String          @id @default(cuid())
+  userId        String
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label         String          // e.g. "Base Resume v1"
+  fileUrl       String          // path/key in storage
+  fileType      String          // pdf | docx
+  rawText       String?         @db.Text
+  parsedSkills  String[]
+  parsedExperienceYears Float?
+  parsedJson    Json?           // structured parse: experience, education, skills
+  atsScore      Int?
+  isBase        Boolean         @default(false)
+  version       Int             @default(1)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  applications  Application[]
+  tailoredFor   TailoredResume[]
+
+  @@index([userId])
+}
+
+model TailoredResume {
+  id            String   @id @default(cuid())
+  baseResumeId  String
+  baseResume    Resume   @relation(fields: [baseResumeId], references: [id], onDelete: Cascade)
+  applicationId String?  @unique
+  application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  content       Json     // tailored sections
+  atsScore      Int?
+  createdAt     DateTime @default(now())
+}
+
+model Company {
+  id              String   @id @default(cuid())
+  name            String   @unique
+  domain          String?
+  size            String?
+  fundingStage    String?
+  glassdoorRating Float?
+  remotePolicy    RemotePolicy @default(UNKNOWN)
+  techStack       String[]
+  notes           String?  @db.Text
+  enrichedAt      DateTime?
+  createdAt       DateTime @default(now())
+
+  jobs            Job[]
+}
+
+model Job {
+  id              String        @id @default(cuid())
+  externalId      String        // id from source board, used for dedup
+  source          JobSource
+  title           String
+  companyId       String?
+  company         Company?      @relation(fields: [companyId], references: [id])
+  companyNameRaw  String
+  location        String?
+  remotePolicy    RemotePolicy  @default(UNKNOWN)
+  description     String        @db.Text
+  salaryMin       Int?
+  salaryMax       Int?
+  salaryCurrency  String?
+  applyUrl        String
+  postedAt        DateTime?
+  fetchedAt       DateTime      @default(now())
+  skillsExtracted String[]
+  isDuplicate     Boolean       @default(false)
+  duplicateOfId   String?
+  isActive        Boolean       @default(true)
+  rawJson         Json?
+
+  matchScores     MatchScore[]
+  applications    Application[]
+
+  @@unique([source, externalId])
+  @@index([title])
+  @@index([postedAt])
+  @@index([isActive])
+}
+
+model MatchScore {
+  id              String   @id @default(cuid())
+  jobId           String
+  job             Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  userId          String
+  overallScore    Int      // 0-100
+  skillMatch      Int      // 0-100
+  atsCompatibility Int     // 0-100
+  hiringProbability Int    // 0-100
+  missingSkills   String[]
+  matchedSkills   String[]
+  priority        String   // critical | high | medium | low | ignore
+  reasoning       String?  @db.Text
+  createdAt       DateTime @default(now())
+
+  @@unique([jobId, userId])
+  @@index([userId, overallScore])
+}
+
+model Application {
+  id              String            @id @default(cuid())
+  userId          String
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId           String
+  job             Job               @relation(fields: [jobId], references: [id])
+  resumeId        String?
+  resume          Resume?           @relation(fields: [resumeId], references: [id])
+  status          ApplicationStatus @default(NEW)
+  coverLetter     String?           @db.Text
+  outreachMessage String?           @db.Text
+  recruiterName   String?
+  recruiterEmail  String?
+  notes           String?           @db.Text
+  appliedAt       DateTime?
+  oaReceivedAt    DateTime?
+  interviewAt     DateTime?
+  offerAt         DateTime?
+  rejectedAt      DateTime?
+  salaryOffered   Int?
+  followUpDate    DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  tailoredResume  TailoredResume?
+
+  @@index([userId, status])
+  @@unique([userId, jobId])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String   // e.g. "JOB_INGESTED", "APPLICATION_STATUS_CHANGED"
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ── Phase 2 additions ──────────────────────────────────────
+
+model InterviewPrep {
+  id              String   @id @default(cuid())
+  userId          String
+  jobId           String
+  companyResearch String?  @db.Text
+  technicalQs     Json?    // string[]
+  hrQs            Json?    // string[]
+  behavioralQs    Json?    // string[]
+  starAnswers     Json?    // { question, situation, task, action, result }[]
+  mockFeedback    String?  @db.Text
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([userId, jobId])
+  @@index([userId])
+}
+
+model SkillGapReport {
+  id              String   @id @default(cuid())
+  userId          String
+  resumeId        String
+  targetRoles     String[]
+  userSkills      String[]
+  demandedSkills  Json     // { skill: string, frequency: number, sources: string[] }[]
+  missingSkills   Json     // { skill: string, priority: "critical"|"high"|"medium", learningResources: string[] }[]
+  recommendations String[] // actionable next steps
+  generatedAt     DateTime @default(now())
+
+  @@index([userId])
+}
+
+model CopilotMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  role      String   // "user" | "assistant"
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model NotificationLog {
+  id        String   @id @default(cuid())
+  userId    String
+  channel   String   // "telegram" | "email" | "browser"
+  type      String   // "HIGH_MATCH_JOB" | "APPLICATION_UPDATE" etc.
+  payload   Json
+  sentAt    DateTime @default(now())
+  success   Boolean
+  error     String?
+
+  @@index([userId, sentAt])
+}
+
+model GmailToken {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  accessToken  String   @db.Text
+  refreshToken String   @db.Text
+  expiresAt    DateTime
+  email        String?
+  updatedAt    DateTime @updatedAt
+}
+
+model CalendarToken {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  accessToken  String   @db.Text
+  refreshToken String   @db.Text
+  expiresAt    DateTime
+  updatedAt    DateTime @updatedAt
+}
+
+model TrackedEmail {
+  id            String   @id @default(cuid())
+  userId        String
+  gmailId       String   @unique
+  subject       String?
+  fromEmail     String?
+  fromName      String?
+  snippet       String?
+  receivedAt    DateTime?
+  applicationId String?
+  labelDetected String?  // "interview_invite" | "rejection" | "oa_invite" | "offer"
+  processed     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([userId])
+}

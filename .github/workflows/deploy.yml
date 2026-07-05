@@ -1,0 +1,40 @@
+name: Build & Deploy JobPilot AI
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    name: Deploy to VPS
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Deploy to VPS via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            cd /opt/jobpilot
+            git pull origin main
+            docker compose build --no-cache
+            docker compose up -d
+            docker compose run --rm -e DATABASE_URL=${{ secrets.DATABASE_URL }} migrate npx prisma migrate deploy
+            docker compose restart app worker
+            echo "Deployment complete at $(date)"
