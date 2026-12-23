@@ -127,7 +127,7 @@ make ingest
 ```bash
 # On your VPS (Ubuntu 22.04)
 curl -fsSL https://get.docker.com | sh
-git clone https://github.com/you/jobpilot /opt/jobpilot
+git clone https://github.com/karthikrshet/jobpilot-ai /opt/jobpilot
 cd /opt/jobpilot
 cp .env.example .env
 nano .env  # fill in your keys
