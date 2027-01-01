@@ -8,6 +8,9 @@ jobs:
   deploy:
     name: Deploy to VPS
     runs-on: ubuntu-latest
+    env:
+      # The deploy is skipped as long as no server is set in the secrets
+      VPS_HOST: ${{ secrets.VPS_HOST }}
 
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +28,7 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Deploy to VPS via SSH
+        if: env.VPS_HOST != ''
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.VPS_HOST }}
