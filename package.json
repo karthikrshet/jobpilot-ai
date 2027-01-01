@@ -33,7 +33,7 @@
     "autoprefixer": "10.4.20",
     "axios": "1.22.0",
     "bcryptjs": "2.4.3",
-    "bullmq": "5.81.6",
+    "bullmq": "6.9.13",
     "class-variance-authority": "0.7.0",
     "clsx": "2.1.1",
     "date-fns": "3.6.0",

@@ -1,4 +1,4 @@
-import { Worker } from "bullmq";
+import { Queue, Worker } from "bullmq";
 import { redisConnection, ingestionQueue, matchScoringQueue } from "./queues";
 import { runFullIngestion } from "@/lib/ingestion/orchestrator";
 import { prisma } from "@/lib/db";
@@ -89,7 +89,7 @@ const matchWorker = new Worker(
 );
 
 // ── Daily summary worker ──────────────────────────────────────────────────────
-const dailySummaryQueue = new (require("bullmq").Queue)("daily-summary", {
+const dailySummaryQueue = new Queue("daily-summary", {
   connection: redisConnection,
 });
 
@@ -175,35 +175,35 @@ for (const [name, worker] of [
 // ── Recurring schedules ───────────────────────────────────────────────────────
 async function scheduleAll() {
   // Job ingestion every 3 hours
-  await ingestionQueue.add(
+  await ingestionQueue.upsertJobScheduler(
     "scheduled-ingestion",
-    {},
-    { repeat: { every: 3 * 60 * 60 * 1000 }, removeOnComplete: true }
+    { every: 3 * 60 * 60 * 1000 },
+    { opts: { removeOnComplete: true } }
   );
 
   // Match scoring every 3 hours (after ingestion finishes it queues this anyway,
   // but also run standalone in case of restarts)
-  await matchScoringQueue.add(
+  await matchScoringQueue.upsertJobScheduler(
     "scheduled-scoring",
-    {},
-    { repeat: { every: 3 * 60 * 60 * 1000 }, removeOnComplete: true }
+    { every: 3 * 60 * 60 * 1000 },
+    { opts: { removeOnComplete: true } }
   );
 
   // Daily summary at startup (repeats every 24h)
-  await dailySummaryQueue.add(
+  await dailySummaryQueue.upsertJobScheduler(
     "daily-summary",
-    {},
-    { repeat: { every: 24 * 60 * 60 * 1000 }, removeOnComplete: true }
+    { every: 24 * 60 * 60 * 1000 },
+    { opts: { removeOnComplete: true } }
   );
 
   // Interview reminders every 12h
-  const reminderQueue = new (require("bullmq").Queue)("interview-reminder", {
+  const reminderQueue = new Queue("interview-reminder", {
     connection: redisConnection,
   });
-  await reminderQueue.add(
+  await reminderQueue.upsertJobScheduler(
     "check-reminders",
-    {},
-    { repeat: { every: 12 * 60 * 60 * 1000 }, removeOnComplete: true }
+    { every: 12 * 60 * 60 * 1000 },
+    { opts: { removeOnComplete: true } }
   );
 
   console.log("[worker] All recurring jobs scheduled");
