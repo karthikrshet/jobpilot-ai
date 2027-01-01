@@ -25,3 +25,20 @@ jobs:
       - run: npx prisma generate
       - run: npx tsc --noEmit
       - run: npx next build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --target runner -t jobpilot .
+      - run: docker build -f Dockerfile.worker -t jobpilot-worker .
+      - name: The app starts and answers
+        run: |
+          docker run -d --name app -p 3000:3000 -e NEXTAUTH_SECRET=test -e NEXTAUTH_URL=http://localhost:3000 -e DATABASE_URL=postgresql://user:password@localhost:5432/jobpilot jobpilot
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/ || true)
+            case "$code" in 200|307|308) echo "answered with $code"; exit 0;; esac
+            sleep 1
+          done
+          docker logs app
+          exit 1

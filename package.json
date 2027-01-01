@@ -37,7 +37,7 @@
     "class-variance-authority": "0.7.0",
     "clsx": "2.1.1",
     "date-fns": "3.6.0",
-    "ioredis": "5.4.1",
+    "ioredis": "5.11.1",
     "jsonwebtoken": "9.0.2",
     "lucide-react": "0.451.0",
     "mammoth": "1.12.3",

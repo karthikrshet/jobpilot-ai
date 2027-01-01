@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // The Docker image runs the small standalone server
+  output: "standalone",
+
   serverExternalPackages: [
     "pdf-parse",
     "mammoth",
