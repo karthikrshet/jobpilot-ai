@@ -154,3 +154,7 @@ npx tsx src/lib/queue/worker.ts
 # Trigger ingestion:
 npx tsx src/lib/ingestion/run.ts
 ```
+
+## License
+
+MIT licensed. See [LICENSE](LICENSE).
