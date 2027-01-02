@@ -61,6 +61,8 @@ jobs:
           curl -fsS -b jar -c jar -o /dev/null -d "csrfToken=$csrf" -d email=admin@jobpilot.local -d password=jobpilot123 http://localhost:3000/api/auth/callback/credentials
           curl -fsS -b jar http://localhost:3000/api/auth/session | grep admin@jobpilot.local
       - name: Jobs can be read
-        run: docker compose exec -T app npx tsx src/lib/ingestion/run.ts
+        run: |
+          docker compose exec -T app npx tsx src/lib/ingestion/run.ts | tee jobs.txt
+          ! grep -E "'(REMOTEOK|WEWORKREMOTELY|YCOMBINATOR)' +. 0 " jobs.txt
       - if: failure()
         run: docker compose logs --tail 80

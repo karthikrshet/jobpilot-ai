@@ -9,9 +9,9 @@ import { NormalizedJob } from "./types";
  * programmatic consumption. This gives YC-ecosystem job signal without ToS risk.
  */
 export async function fetchYcWhoIsHiringJobs(): Promise<NormalizedJob[]> {
-  // Find the latest "Who is Hiring" story
+  // The monthly thread is always posted by the account "whoishiring". Anybody else can use the same words in a title.
   const searchRes = await axios.get("https://hn.algolia.com/api/v1/search_by_date", {
-    params: { query: "Who is Hiring", tags: "story", hitsPerPage: 5 },
+    params: { query: "Who is hiring", tags: "story,author_whoishiring", hitsPerPage: 5 },
     timeout: 15000,
   });
 
@@ -58,6 +58,8 @@ function stripHtml(html: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&lt;/g, "<")
     .replace(/&quot;/g, '"')
+    .replace(/&#x27;/g, "'")
+    .replace(/&#x2F;/g, "/")
     .trim();
 }
 
