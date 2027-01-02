@@ -18,14 +18,14 @@ cd jobpilot
 npm install
 
 # 3. Configure environment
-cp .env.example .env.local
-# Edit .env.local — set GEMINI_API_KEY, NEXTAUTH_SECRET, etc.
+cp .env.example .env
+# Edit .env — set GEMINI_API_KEY, NEXTAUTH_SECRET, etc.
 # For local dev:
 #   DATABASE_URL=postgresql://your_user:your_pass@localhost:5432/jobpilot
 #   REDIS_URL=redis://localhost:6379
 
 # 4. Run database migrations
-npx prisma migrate dev --name init
+npx prisma migrate dev
 
 # 5. Seed initial user + sample data
 npx tsx prisma/seed.ts
@@ -98,7 +98,7 @@ curl -fsSL https://get.docker.com | sh
 apt install -y make git nginx certbot python3-certbot-nginx
 
 # 3. Clone or upload the project
-git clone https://github.com/YOUR_USERNAME/jobpilot.git /opt/jobpilot
+git clone https://github.com/karthikrshet/jobpilot-ai.git /opt/jobpilot
 cd /opt/jobpilot
 
 # 4. Configure .env

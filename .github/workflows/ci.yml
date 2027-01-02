@@ -42,3 +42,25 @@ jobs:
           done
           docker logs app
           exit 1
+
+  quick-start:
+    name: The quick start of the README works
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env && sed -i "s#^NEXTAUTH_SECRET=.*#NEXTAUTH_SECRET=$(openssl rand -hex 32)#" .env
+      - run: docker compose build
+      - run: make up
+      - run: make setup
+      - name: The app reaches its database, and the first login works
+        run: |
+          for i in $(seq 1 30); do curl -fsS http://localhost:3000/api/health && break; sleep 2; done
+          curl -fsS http://localhost:3000/api/health | grep '"ok"'
+          csrf=$(curl -fsS -c jar http://localhost:3000/api/auth/csrf | sed 's/.*"csrfToken":"\([^"]*\)".*/\1/')
+          curl -fsS -b jar -c jar -o /dev/null -d "csrfToken=$csrf" -d email=admin@jobpilot.local -d password=jobpilot123 http://localhost:3000/api/auth/callback/credentials
+          curl -fsS -b jar http://localhost:3000/api/auth/session | grep admin@jobpilot.local
+      - name: Jobs can be read
+        run: docker compose exec -T app npx tsx src/lib/ingestion/run.ts
+      - if: failure()
+        run: docker compose logs --tail 80

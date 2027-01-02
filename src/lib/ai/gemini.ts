@@ -8,7 +8,8 @@ if (!apiKey && process.env.NODE_ENV !== "test") {
 
 const genAI = new GoogleGenerativeAI(apiKey ?? "");
 
-const MODEL_NAME = process.env.GEMINI_MODEL ?? "gemini-1.5-flash";
+/** GEMINI_MODEL chooses another one. Google switches old models off: https://ai.google.dev/gemini-api/docs/deprecations */
+export const MODEL_NAME = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 
 export async function generateJSON<T = any>(prompt: string, systemInstruction?: string): Promise<T> {
   const model = genAI.getGenerativeModel({

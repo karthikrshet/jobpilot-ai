@@ -1,4 +1,4 @@
-# JobPilot AI 🚀
+# JobPilot AI
 
 > A production-ready personal AI job copilot. Discovers jobs, ranks them with AI match scoring, generates tailored applications, tracks your pipeline, and prepares you for interviews.
 
@@ -44,7 +44,7 @@ make setup
 
 # 4. Open in browser
 open http://localhost:3000
-# Login: admin@jobpilot.local / jobpilot123
+# Login: admin@jobpilot.local / jobpilot123, or SEED_EMAIL and SEED_PASSWORD from .env
 
 # 5. Trigger first job ingestion
 make ingest
@@ -92,6 +92,8 @@ make ingest
 | `NEXTAUTH_SECRET` | ✅ | Random 32-byte secret (openssl rand -base64 32) |
 | `NEXTAUTH_URL` | ✅ | App URL (http://localhost:3000 or https://your.domain.com) |
 | `GEMINI_API_KEY` | ✅ | Google AI Studio API key |
+| `SEED_EMAIL`, `SEED_PASSWORD` | optional | The first login. Change the password before others can reach the app |
+| `GEMINI_MODEL` | optional | Another model (default: gemini-3.8-flash) |
 | `GREENHOUSE_BOARDS` | optional | Comma-separated board tokens e.g. `stripe,vercel` |
 | `LEVER_SITES` | optional | Comma-separated site tokens e.g. `netflix` |
 | `ASHBY_BOARDS` | optional | Comma-separated board names e.g. `linear,loom` |
@@ -143,8 +145,8 @@ See DEPLOYMENT.md for full Nginx + SSL setup.
 
 ```bash
 npm install
-cp .env.example .env.local  # fill in local Postgres + Redis
-npx prisma migrate dev --name init
+cp .env.example .env  # fill in your keys. Postgres and Redis have to run
+npx prisma migrate dev
 npx tsx prisma/seed.ts
 npm run dev
 
