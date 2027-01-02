@@ -1,3 +1,4 @@
+import { MODEL_NAME } from "./gemini";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { prisma } from "@/lib/db";
 
@@ -34,21 +35,25 @@ Target locations: ${prefs?.locations?.join(", ") ?? "Remote"}
 Recent applications: ${recentApps.map((a) => `${a.job.title} at ${a.job.companyNameRaw} (${a.status})`).join(" | ") || "none"}`
     : "No resume profile found yet.";
 
-  // Fetch recent conversation history
-  const history = await prisma.copilotMessage.findMany({
-    where: { userId },
-    orderBy: { createdAt: "asc" },
-    take: 20,
-  });
+  // The newest 20 messages, oldest first. A question and its answer are saved together and can have
+  // the same time, so the role decides between them.
+  const history = (
+    await prisma.copilotMessage.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: "desc" }, { role: "asc" }],
+      take: 20,
+    })
+  ).reverse();
 
   const model = genAI.getGenerativeModel({
-    model: process.env.GEMINI_MODEL ?? "gemini-1.5-flash",
+    model: MODEL_NAME,
     systemInstruction: `${SYSTEM_INSTRUCTION}\n\n${profileContext}`,
   });
 
   const chat = model.startChat({
     history: history.map((m) => ({
-      role: m.role as "user" | "model",
+      // We save "assistant", and Gemini only knows "model".
+      role: m.role === "user" ? "user" : "model",
       parts: [{ text: m.content }],
     })),
   });
